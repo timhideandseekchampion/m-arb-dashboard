@@ -1,0 +1,376 @@
+<title>Live Paper Trading</title>
+<meta name="description" content="A systematic trading strategy: backtest and live paper trading, net of trading costs.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Stat Arb A · Paper trading">
+<meta property="og:description" content="A systematic trading strategy: backtest and live paper trading, net of trading costs.">
+<meta property="og:url" content="https://timhideandseekchampion.github.io/m-arb-dashboard/paper-trading.html">
+<meta property="og:image" content="https://timhideandseekchampion.github.io/m-arb-dashboard/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
+<script data-goatcounter="https://timliang888.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --plane:#ffffff; --surface:#ffffff; --surface-2:#f1f3f5;
+  --ink:#0e1116; --ink-2:#4a5260; --muted:#5b6472;
+  --hair:#e3e6ea; --hair-strong:#c9ced6; --grid:#eef0f2;
+  --accent:#1d4ed8; --accent-ink:#1e40af;
+  --good:#0c8f0c; --crit:#c2410c;
+  --good-ink:#0a6e0a; --crit-ink:#b33a0b;
+  --sans:"IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --serif:var(--sans);
+  --mono:"IBM Plex Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    color-scheme:dark;
+    --plane:#0b0d10; --surface:#0b0d10; --surface-2:#161b21;
+    --ink:#e8ebef; --ink-2:#b4bbc5; --muted:#8f98a5;
+    --hair:#232a33; --hair-strong:#38414d; --grid:#1a2028;
+    --accent:#6b9cf5; --accent-ink:#9dbcf8;
+    --good:#0ca30c; --crit:#f08a5d;
+    --good-ink:#3fd23f; --crit-ink:#f4a27e;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plane);color:var(--ink);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent-ink)}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 14px}
+.notice{border-left:2px solid var(--hair-strong);padding:2px 0 2px 18px}
+.notice p{margin:0;font-size:14px;color:var(--ink-2)}
+.notice a{color:var(--accent-ink)}
+.wrap{max-width:1100px;margin:0 auto;padding:48px 24px 88px}
+h1,h2,h3{font-family:var(--sans);text-wrap:balance;color:var(--ink)}
+h1{font-size:40px;line-height:1.15;margin:0 0 12px;font-weight:600;letter-spacing:-.02em}
+h2{font-size:18px;font-weight:600;margin:0 0 10px}
+h3{font-size:14px;font-weight:600;margin:0 0 8px}
+p{margin:0 0 13px;color:var(--ink-2);max-width:72ch}
+.dek{font-size:16px;color:var(--ink-2);max-width:66ch;margin-bottom:6px}
+section{margin-top:28px}
+section.lede{margin-top:0;padding-bottom:24px;border-bottom:1px solid var(--hair);margin-bottom:24px}
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:24px}
+.cap{font-size:13px;color:var(--muted);margin-top:10px;max-width:none}
+.notice{margin:0 0 16px}
+.notice.update{display:flex;gap:10px;align-items:flex-start}
+.notice.update .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--accent-ink);border:1px solid var(--hair-strong);border-radius:99px;padding:2px 9px;flex:none;margin-top:1px}
+/* KPI grid, as on the backtest page: tiles separated by hairlines, label above the figure. */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--hair);border:1px solid var(--hair);
+  border-radius:12px;overflow:hidden;margin:0 0 24px}
+.stat{background:var(--plane);padding:18px 20px;display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:6px}
+.stat .v{font-family:var(--mono);font-size:24px;font-weight:500;letter-spacing:-.02em;line-height:1.2}
+.stat .l{font-size:12px;font-weight:500;color:var(--muted)}
+.stat.dim .v{color:var(--muted);font-size:16px}
+.stat.neg .v{color:var(--crit-ink)}
+@media (max-width:720px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat .v{font-size:20px}}
+.progress-row{display:flex;align-items:center;gap:14px;margin:4px 0 20px}
+.progress-track{flex:1;height:6px;border-radius:6px;background:var(--surface-2);overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:6px 0 0 6px}
+.progress-label{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);white-space:nowrap}
+.empty{padding:32px 0;text-align:center;color:var(--muted);font-size:14px}
+#equitychart, #ddchart, #tradeschart{display:block;width:100%;height:auto}
+.axis{fill:var(--muted);font-size:10.5px;font-family:var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+table.data th, table.data td{padding:9px 12px 9px 0;text-align:right;white-space:nowrap}
+table.data th:first-child, table.data td:first-child{text-align:left}
+table.data th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--hair-strong)}
+table.data td{border-bottom:1px solid var(--hair);font-family:var(--mono);font-variant-numeric:tabular-nums}
+table.data td:first-child{font-family:var(--sans)}
+table.data tr:last-child td{border-bottom:none}
+td.neg{color:var(--crit-ink)} td.pos{color:var(--good-ink)}
+.scroll{max-height:320px;overflow-y:auto}
+footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--hair);font-size:12.5px;color:var(--muted)}
+
+/* live-status-css:start */
+/* Sits inside the text column and right-aligns to it, so the strip's right edge lines up with
+   the cards below rather than overhanging them. Seven chips fit the column at these widths, so
+   the earlier viewport-breakout is unnecessary; nowrap plus a scroll keeps it one line on a
+   narrow screen instead of stacking. */
+.livebar{display:flex;justify-content:flex-end;align-items:flex-start;gap:7px;flex-wrap:nowrap;
+  margin:0 0 18px;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.livebar::-webkit-scrollbar{display:none}
+.lz{background:var(--surface);border:1px solid var(--hair);border-radius:9px;padding:6px 9px;
+  min-width:86px;flex:0 0 auto}
+.lz .n{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);
+  display:flex;align-items:center;gap:4px;white-space:nowrap}
+.lz .n i{width:6px;height:6px;border-radius:50%;background:var(--muted);display:inline-block;
+  flex:0 0 auto}
+.lz.on .n i{background:var(--good)}
+.lz.on .n{color:var(--good-ink)}
+.lz .v{font-family:var(--mono);font-size:14.5px;font-weight:650;
+  font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin-top:2px;white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){
+  .lz.on .n i{animation:lpulse 2s ease-in-out infinite}
+}
+@keyframes lpulse{0%,100%{opacity:1}50%{opacity:.35}}
+.statusline{display:flex;align-items:flex-start;gap:10px;background:var(--surface-2);
+  border:1px solid var(--hair);border-radius:12px;padding:13px 16px;margin:0 0 20px}
+.statusline .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);margin-top:7px;
+  flex:0 0 auto}
+.statusline.live .dot{background:var(--good)}
+@media (prefers-reduced-motion:no-preference){
+  .statusline.live .dot{animation:lpulse 2s ease-in-out infinite}
+}
+.statusline .body{font-size:13.5px;color:var(--ink-2);line-height:1.5}
+.statusline .body b{color:var(--ink)}
+.statusline .meta{font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-top:4px}
+/* live-status-css:end */
+</style>
+
+<div class="wrap">
+
+
+<section class="lede">
+  <div class="kicker">Systematic strategy &middot; live paper book</div>
+  <h1>Live paper-trading book</h1>
+</section>
+
+<!-- paper-cost:start -->
+<div class="notice">
+  <p><b>Current rules over this window, about 32bps per round trip on average</b>: +7.7%.
+  The forward ledger, at worst-case
+  costs: +4.8% (Sharpe 1.70).</p>
+</div>
+<!-- paper-cost:end -->
+
+<div class="notice">
+  <p><b>This is original research, not a published strategy.</b> This page shows performance only. The instrument universe, signal thresholds, cost model, and detailed trade logs are my own and aren't
+  disclosed here. Developed and tested independently. Reach out to me at <a href="mailto:timliang228@gmail.com">timliang228@gmail.com</a> if you have any questions.</p>
+</div>
+
+
+<section style="margin-top:0">
+  <div class="progress-row">
+    <div class="progress-label" id="progressLabel"></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div class="progress-label" id="progressPct"></div>
+  </div>
+  <div class="stats" id="statTiles"></div>
+
+  <div class="card">
+    <h3>Equity curve</h3>
+    <div id="equityWrap"></div>
+    <h3 style="margin-top:18px" id="ddTitle">Drawdown</h3>
+    <div id="ddWrap"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h3>Trading fees</h3>
+    <p class="cap" style="margin-top:0">About 32bps per round trip assumed on average, all-in, borrow included.
+    Worst case: 56 bps per round trip on average.</p>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Slippage</h3>
+    <p class="cap" style="margin-top:0">Spreads and slippage at 1.5&times; what was measured, name by name; borrow at each stock's quoted rate.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Trades, running total</h2>
+  <div class="card">
+    <div id="tradesWrap"></div>
+    <div class="cap" id="tradesCap"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Trade log</h2>
+  <div class="card">
+    <div class="scroll" id="tradeLogWrap"></div>
+  </div>
+</section>
+
+<footer>
+  Performance shown net of estimated trading costs. Past performance is not indicative of
+  future results.
+</footer>
+
+</div>
+
+<script type="application/json" id="ledger-data">{"start_date":"2026-08-12","end_target":"2027-05-09","capital":107725.38800013324,"last_date":"2026-12-16","days":[{"date":"2026-08-12","n_names":12,"net_bps":6.72,"capital":100067.25},{"date":"2026-08-13","n_names":20,"net_bps":-27.28,"capital":99794.28},{"date":"2026-08-14","n_names":13,"net_bps":41.45,"capital":100207.98},{"date":"2026-08-17","n_names":13,"net_bps":-15.27,"capital":100054.97},{"date":"2026-08-18","n_names":14,"net_bps":35.8,"capital":100413.19},{"date":"2026-08-19","n_names":22,"net_bps":7.92,"capital":100492.76},{"date":"2026-08-20","n_names":19,"net_bps":65.88,"capital":101154.79},{"date":"2026-08-21","n_names":16,"net_bps":41.98,"capital":101579.39},{"date":"2026-08-24","n_names":13,"net_bps":27.16,"capital":101855.25},{"date":"2026-08-25","n_names":15,"net_bps":14.27,"capital":102000.64},{"date":"2026-08-26","n_names":18,"net_bps":-15.69,"capital":101840.62},{"date":"2026-08-27","n_names":19,"net_bps":40.12,"capital":102249.22},{"date":"2026-08-28","n_names":17,"net_bps":-24.26,"capital":102001.21},{"date":"2026-08-31","n_names":14,"net_bps":-82.04,"capital":101164.4},{"date":"2026-09-01","n_names":18,"net_bps":52.25,"capital":101692.95},{"date":"2026-09-02","n_names":17,"net_bps":31.49,"capital":102013.15},{"date":"2026-09-03","n_names":14,"net_bps":0.66,"capital":102019.89},{"date":"2026-09-04","n_names":9,"net_bps":3.4,"capital":102054.57},{"date":"2026-09-08","n_names":13,"net_bps":-9.9,"capital":101953.52},{"date":"2026-09-09","n_names":15,"net_bps":-11.7,"capital":101834.21},{"date":"2026-09-10","n_names":14,"net_bps":30.03,"capital":102140.05},{"date":"2026-09-11","n_names":15,"net_bps":-23.21,"capital":101902.94},{"date":"2026-09-14","n_names":17,"net_bps":32.82,"capital":102237.42},{"date":"2026-09-15","n_names":18,"net_bps":8.2,"capital":102321.23},{"date":"2026-09-16","n_names":15,"net_bps":5.89,"capital":102381.49},{"date":"2026-09-17","n_names":14,"net_bps":27.34,"capital":102661.37},{"date":"2026-09-18","n_names":12,"net_bps":4.85,"capital":102711.15},{"date":"2026-09-21","n_names":21,"net_bps":-3.39,"capital":102676.3},{"date":"2026-09-22","n_names":18,"net_bps":45.46,"capital":103143.08},{"date":"2026-09-23","n_names":18,"net_bps":11.64,"capital":103263.09},{"date":"2026-09-24","n_names":16,"net_bps":-71.47,"capital":102525.05},{"date":"2026-09-25","n_names":16,"net_bps":102.45,"capital":103575.41},{"date":"2026-09-28","n_names":14,"net_bps":-60.25,"capital":102951.38},{"date":"2026-09-29","n_names":16,"net_bps":67.14,"capital":103642.61},{"date":"2026-09-30","n_names":14,"net_bps":-67.29,"capital":102945.17},{"date":"2026-10-01","n_names":7,"net_bps":77.12,"capital":103739.06},{"date":"2026-10-02","n_names":9,"net_bps":14.13,"capital":103885.64},{"date":"2026-10-05","n_names":11,"net_bps":-42.55,"capital":103443.59},{"date":"2026-10-06","n_names":9,"net_bps":55.47,"capital":104017.37},{"date":"2026-10-07","n_names":10,"net_bps":-27.94,"capital":103726.76},{"date":"2026-10-08","n_names":12,"net_bps":12.26,"capital":103853.93},{"date":"2026-10-09","n_names":16,"net_bps":-38.99,"capital":103449.01},{"date":"2026-10-12","n_names":17,"net_bps":-44.66,"capital":102987.0},{"date":"2026-10-13","n_names":13,"net_bps":44.31,"capital":103443.37},{"date":"2026-10-14","n_names":15,"net_bps":-5.11,"capital":103390.5},{"date":"2026-10-15","n_names":16,"net_bps":-10.0,"capital":103287.12},{"date":"2026-10-16","n_names":13,"net_bps":-8.22,"capital":103202.19},{"date":"2026-10-19","n_names":5,"net_bps":18.4,"capital":103392.08},{"date":"2026-10-20","n_names":16,"net_bps":-32.21,"capital":103059.04},{"date":"2026-10-21","n_names":13,"net_bps":30.42,"capital":103372.5},{"date":"2026-10-22","n_names":18,"net_bps":55.9,"capital":103950.37},{"date":"2026-10-23","n_names":11,"net_bps":58.12,"capital":104554.53},{"date":"2026-10-26","n_names":10,"net_bps":-59.69,"capital":103930.41},{"date":"2026-10-27","n_names":12,"net_bps":-29.41,"capital":103624.72},{"date":"2026-10-28","n_names":11,"net_bps":-7.73,"capital":103544.65},{"date":"2026-10-29","n_names":14,"net_bps":34.55,"capital":103902.42},{"date":"2026-10-30","n_names":17,"net_bps":32.92,"capital":104244.44},{"date":"2026-11-02","n_names":17,"net_bps":12.48,"capital":104374.51},{"date":"2026-11-03","n_names":9,"net_bps":-72.96,"capital":103612.95},{"date":"2026-11-04","n_names":12,"net_bps":15.74,"capital":103776.04},{"date":"2026-11-05","n_names":17,"net_bps":0.4,"capital":103780.2},{"date":"2026-11-06","n_names":20,"net_bps":8.76,"capital":103871.11},{"date":"2026-11-09","n_names":18,"net_bps":39.05,"capital":104276.77},{"date":"2026-11-10","n_names":19,"net_bps":49.43,"capital":104792.2},{"date":"2026-11-11","n_names":14,"net_bps":-21.86,"capital":104563.15},{"date":"2026-11-12","n_names":20,"net_bps":-24.68,"capital":104305.07},{"date":"2026-11-13","n_names":15,"net_bps":20.08,"capital":104514.55},{"date":"2026-11-16","n_names":13,"net_bps":-30.54,"capital":104195.38},{"date":"2026-11-17","n_names":12,"net_bps":78.15,"capital":105009.69},{"date":"2026-11-18","n_names":17,"net_bps":33.94,"capital":105366.06},{"date":"2026-11-19","n_names":19,"net_bps":-54.65,"capital":104790.21},{"date":"2026-11-20","n_names":19,"net_bps":128.57,"capital":106137.48},{"date":"2026-11-23","n_names":21,"net_bps":-2.02,"capital":106116.01},{"date":"2026-11-24","n_names":18,"net_bps":2.26,"capital":106140.0},{"date":"2026-11-25","n_names":13,"net_bps":29.88,"capital":106457.11},{"date":"2026-11-27","n_names":17,"net_bps":35.49,"capital":106834.96},{"date":"2026-11-30","n_names":19,"net_bps":35.71,"capital":107216.5},{"date":"2026-12-01","n_names":20,"net_bps":-13.7,"capital":107069.6},{"date":"2026-12-02","n_names":22,"net_bps":2.76,"capital":107099.12},{"date":"2026-12-03","n_names":19,"net_bps":5.0,"capital":107152.68},{"date":"2026-12-04","n_names":18,"net_bps":1.97,"capital":107173.8},{"date":"2026-12-07","n_names":21,"net_bps":-26.99,"capital":106884.52},{"date":"2026-12-08","n_names":19,"net_bps":40.19,"capital":107314.09},{"date":"2026-12-09","n_names":18,"net_bps":6.72,"capital":107386.19},{"date":"2026-12-10","n_names":20,"net_bps":73.8,"capital":108178.68},{"date":"2026-12-11","n_names":19,"net_bps":-51.69,"capital":107619.55},{"date":"2026-12-14","n_names":21,"net_bps":10.71,"capital":107734.83},{"date":"2026-12-15","n_names":19,"net_bps":-22.05,"capital":107497.32},{"date":"2026-12-16","n_names":13,"net_bps":21.22,"capital":107725.39}]}</script>
+
+<script>
+(function(){
+  var L = JSON.parse(document.getElementById('ledger-data').textContent);
+  var ns = "http://www.w3.org/2000/svg";
+  function el(tag, attrs){
+    var e = document.createElementNS(ns, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function fmtUSD(v){ return '$' + v.toLocaleString(undefined, {maximumFractionDigits:0}); }
+  var STARTING_CAPITAL = 100000;
+
+  var start = new Date(L.start_date), endTarget = new Date(L.end_target), last = new Date(L.last_date);
+  // Inclusive day number, not days elapsed: the label reads "Day N", and the first day
+  // of the window is day 1 rather than day 0. Without the +1 the page reported day 1
+  // while showing two realized days beside it.
+  var elapsedDays = Math.round((last - start) / 86400000) + 1;
+  var totalDays = Math.round((endTarget - start) / 86400000);
+  var pct = Math.min(100, Math.max(0, elapsedDays/totalDays*100));
+  document.getElementById('progressFill').style.width = pct.toFixed(0)+'%';
+  document.getElementById('progressLabel').textContent = 'Calendar day ' + elapsedDays + ' of ' + totalDays;
+  document.getElementById('progressPct').textContent = pct.toFixed(0)+'%';
+
+  var days = L.days || [];
+  var capital = L.capital;
+  var totalRet = (capital/STARTING_CAPITAL - 1) * 100;
+  var totalTrades = days.reduce(function(a,d){ return a + d.n_names; }, 0);
+
+  var tiles = [
+    {l:"Starting capital", v: fmtUSD(STARTING_CAPITAL), cls:""},
+    {l:"Current capital", v: fmtUSD(capital), cls: capital>=STARTING_CAPITAL?"pos":"neg"},
+    {l:"Total return", v: (totalRet>=0?'+':'')+totalRet.toFixed(2)+'%', cls: totalRet>=0?"pos":"neg"},
+    {l:"Total trades", v: totalTrades.toLocaleString(), cls:""},
+  ];
+
+  /* Sharpe and Sortino always hold a tile, so the panel keeps its shape from the first day
+     rather than rearranging itself once the record is long enough to compute them. Both stay
+     blank until five realized days: on three observations a Sharpe is noise wearing a number,
+     and printing one would be the most misleading figure on the page. */
+  var MIN_DAYS = 5;
+  var ready = days.length >= MIN_DAYS;
+  var sharpeTxt = 'warming up', sortinoTxt = 'warming up', ddTxt = 'warming up';
+  var sharpeCls = 'dim', sortinoCls = 'dim';
+
+  if (ready) {
+    var net = days.map(function(d){ return d.net_bps/1e4; });
+    var mean = net.reduce(function(a,b){return a+b},0)/net.length;
+    var variance = net.reduce(function(a,b){return a+(b-mean)*(b-mean)},0)/(net.length-1);
+    var sd = Math.sqrt(variance);
+    var sharpe = mean/sd*Math.sqrt(252);
+    /* Sortino divides by downside deviation only, so it separates the volatility that costs
+       money from the volatility that makes it. Measured against zero rather than the mean,
+       which is the convention that keeps it comparable across books. */
+    var down = net.filter(function(x){ return x < 0; });
+    var dsd = down.length
+      ? Math.sqrt(down.reduce(function(a,b){return a+b*b},0)/down.length)
+      : 0;
+    var sortino = dsd > 0 ? mean/dsd*Math.sqrt(252) : null;
+    var equity = days.map(function(d){ return d.capital; });
+    var peak = [], pk = STARTING_CAPITAL;
+    equity.forEach(function(v){ pk = Math.max(pk, v); peak.push(pk); });
+    var dd = equity.map(function(v,i){ return (v-peak[i])/peak[i]*100; });
+    sharpeTxt = sharpe.toFixed(2); sharpeCls = sharpe >= 0 ? 'pos' : 'neg';
+    sortinoTxt = sortino === null ? 'no losing days' : sortino.toFixed(2);
+    sortinoCls = sortino === null || sortino >= 0 ? 'pos' : 'neg';
+    ddTxt = Math.min.apply(null, dd).toFixed(1) + '%';
+  }
+  tiles.push({l:"Sharpe so far", v: sharpeTxt, cls: sharpeCls});
+  tiles.push({l:"Sortino so far", v: sortinoTxt, cls: sortinoCls});
+  tiles.push({l:"Max drawdown", v: ddTxt, cls: ready ? "neg" : "dim"});
+  tiles.push({l:"Realized days", v: ready ? String(days.length) : days.length + ' of ' + MIN_DAYS + ' needed', cls: ready ? "" : "dim"});
+
+  document.getElementById('statTiles').innerHTML = tiles.map(function(t){
+    return '<div class="stat '+t.cls+'"><div class="v">'+t.v+'</div><div class="l">'+t.l+'</div></div>';
+  }).join('');
+
+  if (days.length === 0) {
+    document.getElementById('equityWrap').innerHTML =
+      '<div class="empty">No realized trading days yet.</div>';
+    document.getElementById('ddTitle').style.display = 'none';
+    document.getElementById('tradesWrap').innerHTML = '<div class="empty">Nothing to show yet.</div>';
+    document.getElementById('tradeLogWrap').innerHTML = '<div class="empty">Nothing to show yet.</div>';
+    return;
+  }
+
+  var equityArr = [STARTING_CAPITAL].concat(days.map(function(d){return d.capital}));
+  var dateArr = [L.start_date].concat(days.map(function(d){return d.date}));
+  (function(){
+    var svg = el('svg', {id:'equitychart', viewBox:'0 0 920 300'});
+    document.getElementById('equityWrap').appendChild(svg);
+    var W=920,H=300,padL=64,padR=16,padT=14,padB=28;
+    var lo = Math.min(STARTING_CAPITAL, Math.min.apply(null, equityArr))*0.98;
+    var hi = Math.max(STARTING_CAPITAL, Math.max.apply(null, equityArr))*1.02;
+    if (lo === hi) { lo *= 0.98; hi *= 1.02; }
+    var pw=W-padL-padR, ph=H-padT-padB, n=equityArr.length;
+    function X(i){ return n>1 ? padL+pw*i/(n-1) : padL; }
+    function Y(v){ return padT+ph*(1-(v-lo)/(hi-lo)); }
+    [lo, (lo+hi)/2, hi].forEach(function(v){
+      svg.appendChild(el('line',{x1:padL,x2:W-padR,y1:Y(v),y2:Y(v),stroke:'var(--hair)','stroke-width':1}));
+      var t=el('text',{x:padL-8,y:Y(v)+4,'text-anchor':'end',class:'axis'}); t.textContent=fmtUSD(v); svg.appendChild(t);
+    });
+    svg.appendChild(el('line',{x1:padL,x2:W-padR,y1:Y(STARTING_CAPITAL),y2:Y(STARTING_CAPITAL),stroke:'var(--hair-strong)','stroke-width':1,'stroke-dasharray':'3,3'}));
+    if (n > 1) {
+      var pts = equityArr.map(function(v,i){ return X(i).toFixed(1)+' '+Y(v).toFixed(1); }).join(' L ');
+      svg.appendChild(el('path',{d:'M '+pts,fill:'none',stroke:'var(--accent)','stroke-width':2}));
+    }
+    equityArr.forEach(function(v,i){
+      svg.appendChild(el('circle',{cx:X(i),cy:Y(v),r:3,fill:'var(--accent)'}));
+    });
+    var step = Math.max(Math.floor(n/5),1);
+    for (var i=0;i<n;i+=step){
+      var tx=el('text',{x:X(i),y:H-8,'text-anchor':'middle',class:'axis'}); tx.textContent=dateArr[i].slice(5);
+      svg.appendChild(tx);
+    }
+  })();
+
+  if (days.length >= 5) {
+    (function(){
+      var svg = el('svg', {id:'ddchart', viewBox:'0 0 920 130'});
+      document.getElementById('ddWrap').appendChild(svg);
+      var W=920,H=130,padL=64,padR=16,padT=10,padB=24;
+      var equity = days.map(function(d){return d.capital});
+      var peak = [], pk = STARTING_CAPITAL;
+      equity.forEach(function(v){ pk=Math.max(pk,v); peak.push(pk); });
+      var dd = equity.map(function(v,i){ return (v-peak[i])/peak[i]*100; });
+      var lo = Math.min.apply(null, dd)*1.1 || -1;
+      var pw=W-padL-padR, ph=H-padT-padB, n=dd.length;
+      function X(i){ return n>1 ? padL+pw*i/(n-1) : padL; }
+      function Y(v){ return padT+ph*(v/lo); }
+      svg.appendChild(el('line',{x1:padL,x2:W-padR,y1:Y(0),y2:Y(0),stroke:'var(--hair-strong)','stroke-width':1}));
+      var t0=el('text',{x:padL-8,y:Y(0)+4,'text-anchor':'end',class:'axis'}); t0.textContent='0%'; svg.appendChild(t0);
+      var t1=el('text',{x:padL-8,y:Y(lo)+4,'text-anchor':'end',class:'axis'}); t1.textContent=lo.toFixed(0)+'%'; svg.appendChild(t1);
+      var pts = dd.map(function(v,i){ return X(i).toFixed(1)+' '+Y(v).toFixed(1); }).join(' L ');
+      svg.appendChild(el('polygon',{points: X(0)+' '+Y(0)+' '+pts+' '+X(n-1)+' '+Y(0), fill:'var(--crit)', opacity:0.25}));
+      svg.appendChild(el('path',{d:'M '+pts,fill:'none',stroke:'var(--crit)','stroke-width':1.3}));
+    })();
+  } else {
+    document.getElementById('ddTitle').style.display = 'none';
+  }
+
+  (function(){
+    var cum = [], running = 0;
+    days.forEach(function(d){ running += d.n_names; cum.push(running); });
+    var cumArr = [0].concat(cum);
+    var svg = el('svg', {id:'tradeschart', viewBox:'0 0 920 220'});
+    document.getElementById('tradesWrap').appendChild(svg);
+    var W=920,H=220,padL=54,padR=16,padT=14,padB=28;
+    var hi = Math.max(1, Math.max.apply(null, cumArr)) * 1.08;
+    var pw=W-padL-padR, ph=H-padT-padB, n=cumArr.length;
+    function X(i){ return n>1 ? padL+pw*i/(n-1) : padL; }
+    function Y(v){ return padT+ph*(1-v/hi); }
+    [0, hi/2, hi].forEach(function(v){
+      svg.appendChild(el('line',{x1:padL,x2:W-padR,y1:Y(v),y2:Y(v),stroke:'var(--hair)','stroke-width':1}));
+      var t=el('text',{x:padL-8,y:Y(v)+4,'text-anchor':'end',class:'axis'}); t.textContent=Math.round(v); svg.appendChild(t);
+    });
+    var d = 'M ' + X(0) + ' ' + Y(cumArr[0]).toFixed(1);
+    for (var i=1;i<n;i++){
+      d += ' L ' + X(i).toFixed(1) + ' ' + Y(cumArr[i-1]).toFixed(1);
+      d += ' L ' + X(i).toFixed(1) + ' ' + Y(cumArr[i]).toFixed(1);
+    }
+    svg.appendChild(el('path',{d:d,fill:'none',stroke:'var(--accent)','stroke-width':2}));
+    var dateArr2 = [L.start_date].concat(days.map(function(dd){return dd.date}));
+    var step = Math.max(Math.floor(n/5),1);
+    for (var i=0;i<n;i+=step){
+      var tx=el('text',{x:X(i),y:H-8,'text-anchor':'middle',class:'axis'}); tx.textContent=dateArr2[i].slice(5);
+      svg.appendChild(tx);
+    }
+    document.getElementById('tradesCap').textContent =
+      totalTrades + ' total trades so far across ' + days.length + ' realized trading day(s).';
+  })();
+
+  var rows = days.slice().reverse().map(function(d){
+    var cls = d.net_bps >= 0 ? 'pos' : 'neg';
+    return '<tr><td>'+d.date+'</td><td>'+d.n_names+'</td><td class="'+cls+'">'+
+      (d.net_bps>=0?'+':'')+d.net_bps.toFixed(1)+'</td><td>'+fmtUSD(d.capital)+'</td></tr>';
+  }).join('');
+  document.getElementById('tradeLogWrap').innerHTML =
+    '<table class="data"><thead><tr><th>Date</th><th>Trades</th><th>Net bps</th><th>Capital</th></tr></thead>'+
+    '<tbody>'+rows+'</tbody></table>';
+})();
+</script>
